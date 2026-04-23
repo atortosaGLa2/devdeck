@@ -1,0 +1,471 @@
+openapi: 3.1.0
+info:
+  title: DevDeck API
+  version: 0.1.0
+  description: Unified GitHub + Gitea dashboard API
+
+servers:
+  - url: http://localhost:8000
+    description: Local development
+
+paths:
+  /api/health:
+    get:
+      summary: Health check
+      operationId: health_check
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+
+  /api/kpis:
+    get:
+      summary: Get KPI aggregates
+      operationId: get_kpis
+      responses:
+        '200':
+          description: KPI summary
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KpiSummary' }
+
+  /api/repos:
+    get:
+      summary: List all repos (unified GitHub + Gitea)
+      operationId: list_repos
+      parameters:
+        - { name: source, in: query, schema: { type: string, enum: [github, gitea, all] } }
+        - { name: language, in: query, schema: { type: string } }
+        - { name: owner, in: query, schema: { type: string } }
+        - { name: visibility, in: query, schema: { type: string, enum: [public, private, all] } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [updated, stars, name] } }
+        - { name: stars_min, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: List of repos
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Repo' }
+
+  /api/repos/{source}/{id}:
+    get:
+      summary: Get repo details
+      operationId: get_repo
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Repo detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Repo' }
+
+  /api/repos/{source}/{id}/commits:
+    get:
+      summary: Get repo commits
+      operationId: get_commits
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 20 } }
+      responses:
+        '200':
+          description: Commits list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Commit' }
+
+  /api/repos/{source}/{id}/prs:
+    get:
+      summary: Get pull requests
+      operationId: get_prs
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string, enum: [open, closed, all], default: open } }
+      responses:
+        '200':
+          description: PR list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PullRequest' }
+
+  /api/repos/{source}/{id}/issues:
+    get:
+      summary: Get issues
+      operationId: get_issues
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: state, in: query, schema: { type: string, enum: [open, closed, all], default: open } }
+      responses:
+        '200':
+          description: Issue list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Issue' }
+
+  /api/repos/{source}/{id}/branches:
+    get:
+      summary: Get branches
+      operationId: get_branches
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Branch list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Branch' }
+
+  /api/repos/{source}/{id}/files:
+    get:
+      summary: Get file tree
+      operationId: get_file_tree
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: path, in: query, schema: { type: string, default: '' } }
+      responses:
+        '200':
+          description: File tree
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FileNode' }
+
+  /api/repos/{source}/{id}/files/content:
+    get:
+      summary: Get file content
+      operationId: get_file_content
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: path, in: query, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: File content
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  content: { type: string }
+                  encoding: { type: string }
+                  size: { type: integer }
+
+  /api/repos/{source}/{id}/releases:
+    get:
+      summary: Get releases
+      operationId: get_releases
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, default: 5 } }
+      responses:
+        '200':
+          description: Releases
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    tag: { type: string }
+                    name: { type: string }
+                    body: { type: string }
+                    published_at: { type: string }
+
+  /api/repos/{source}/{id}/ci-status:
+    get:
+      summary: Get CI/CD status (GitHub Actions)
+      operationId: get_ci_status
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: CI status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [success, failure, pending, none] }
+                  workflow: { type: string }
+                  run_url: { type: string }
+
+  /api/repos/{source}/{id}/clone:
+    post:
+      summary: Clone repo to local path
+      operationId: clone_repo
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Clone started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ws_url: { type: string }
+                  local_path: { type: string }
+
+  /api/repos/{source}/{id}/open-vscode:
+    post:
+      summary: Open repo in VS Code
+      operationId: open_vscode
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: VS Code opened
+
+  /api/repos/{source}/{id}/detect-stack:
+    post:
+      summary: Detect tech stack and propose run command
+      operationId: detect_stack
+      parameters:
+        - { name: source, in: path, required: true, schema: { type: string } }
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Stack proposal
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StackProposal' }
+
+  /api/containers:
+    get:
+      summary: List running containers
+      operationId: list_containers
+      responses:
+        '200':
+          description: Container list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Container' }
+
+  /api/containers/{cid}:
+    get:
+      summary: Get container status
+      operationId: get_container
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Container detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Container' }
+    delete:
+      summary: Remove container
+      operationId: remove_container
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string } }
+      responses:
+        '204':
+          description: Removed
+
+  /api/containers/{cid}/start:
+    post:
+      summary: Start container
+      operationId: start_container
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Started
+
+  /api/containers/{cid}/stop:
+    post:
+      summary: Stop container
+      operationId: stop_container
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Stopped
+
+  /api/containers/{cid}/restart:
+    post:
+      summary: Restart container
+      operationId: restart_container
+      parameters:
+        - { name: cid, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Restarted
+
+  /api/config:
+    get:
+      summary: Get app config
+      operationId: get_config
+      responses:
+        '200':
+          description: Config
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppConfig' }
+    put:
+      summary: Update config
+      operationId: update_config
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AppConfig' }
+      responses:
+        '200':
+          description: Updated
+
+components:
+  schemas:
+    Repo:
+      type: object
+      required: [id, source, owner, name, full_name, url, clone_url, stars, forks, open_issues, default_branch, created_at, updated_at, pushed_at]
+      properties:
+        id: { type: string }
+        source: { type: string, enum: [github, gitea] }
+        owner: { type: string }
+        name: { type: string }
+        full_name: { type: string }
+        description: { type: string, nullable: true }
+        url: { type: string }
+        clone_url: { type: string }
+        private: { type: boolean }
+        archived: { type: boolean }
+        fork: { type: boolean }
+        stars: { type: integer }
+        forks: { type: integer }
+        open_issues: { type: integer }
+        language: { type: string, nullable: true }
+        languages: { type: object, additionalProperties: { type: integer } }
+        topics: { type: array, items: { type: string } }
+        license: { type: string, nullable: true }
+        size_kb: { type: integer }
+        default_branch: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        pushed_at: { type: string, format: date-time }
+        has_actions: { type: boolean }
+
+    Commit:
+      type: object
+      properties:
+        sha: { type: string }
+        short_sha: { type: string }
+        message: { type: string }
+        author:
+          type: object
+          properties:
+            name: { type: string }
+            email: { type: string }
+            avatar: { type: string }
+        committed_at: { type: string, format: date-time }
+        diff_url: { type: string }
+
+    PullRequest:
+      type: object
+      properties:
+        number: { type: integer }
+        title: { type: string }
+        state: { type: string, enum: [open, closed, merged] }
+        author: { type: string }
+        created_at: { type: string, format: date-time }
+        labels: { type: array, items: { type: string } }
+        reviewers: { type: array, items: { type: string } }
+
+    Issue:
+      type: object
+      properties:
+        number: { type: integer }
+        title: { type: string }
+        state: { type: string, enum: [open, closed] }
+        labels: { type: array, items: { type: string } }
+        author: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Branch:
+      type: object
+      properties:
+        name: { type: string }
+        sha: { type: string }
+        ahead: { type: integer }
+        behind: { type: integer }
+        protected: { type: boolean }
+
+    FileNode:
+      type: object
+      properties:
+        name: { type: string }
+        path: { type: string }
+        type: { type: string, enum: [file, dir] }
+        size: { type: integer }
+        children:
+          type: array
+          items: { $ref: '#/components/schemas/FileNode' }
+
+    Container:
+      type: object
+      properties:
+        id: { type: string }
+        repo_id: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [running, stopped, error, starting] }
+        command: { type: string }
+        ports: { type: object, additionalProperties: { type: integer } }
+        created_at: { type: string, format: date-time }
+
+    StackProposal:
+      type: object
+      properties:
+        detected:
+          type: array
+          items: { type: string, enum: [dockerfile, compose, npm, pip, pyproject] }
+        command: { type: string }
+        ports: { type: array, items: { type: integer } }
+        env_vars: { type: array, items: { type: string } }
+
+    KpiSummary:
+      type: object
+      properties:
+        total_repos: { type: integer }
+        commits_30d: { type: integer }
+        open_prs: { type: integer }
+        open_issues: { type: integer }
+        streak_days: { type: integer }
+        languages: { type: object, additionalProperties: { type: integer } }
+
+    AppConfig:
+      type: object
+      properties:
+        github_token: { type: string }
+        gitea_url: { type: string }
+        gitea_token: { type: string }
+        cache_ttl: { type: integer }
+        clone_base_path: { type: string }

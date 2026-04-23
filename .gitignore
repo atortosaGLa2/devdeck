@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+*.db
+node_modules/
+.next/
+.DS_Store
+*.log
+/data/
+.playwright-mcp/
+*.tsbuildinfo
